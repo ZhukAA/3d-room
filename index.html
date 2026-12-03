@@ -40,11 +40,11 @@
       backdrop-filter: blur(6px);
     }
 
-    /* ================= 3D СЦЕНА (ВИД ИЗНУТРИ КУБА) ================= */
+    /* ================= 3D СЦЕНА (ШИРОКОУГОЛЬНЫЙ ВИД ИЗНУТРИ КУБА) ================= */
     .viewport {
       width: 100%;
       height: 100%;
-      perspective: 750px;
+      perspective: 520px; /* Широкий угол обзора для ощущения просторной комнаты */
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -72,25 +72,26 @@
 
     .face {
       position: absolute;
-      left: -500px;
-      top: -500px;
-      width: 1000px;
-      height: 1000px;
+      left: -700px;
+      top: -700px;
+      width: 1400px;
+      height: 1400px;
       backface-visibility: hidden;
       background-color: #111827;
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
-      box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.4);
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.25);
       cursor: pointer;
     }
 
-    .wall-front   { transform: rotateY(0deg) translateZ(-500px); }
-    .wall-right   { transform: rotateY(-90deg) translateZ(-500px); }
-    .wall-back    { transform: rotateY(180deg) translateZ(-500px); }
-    .wall-left    { transform: rotateY(90deg) translateZ(-500px); }
-    .wall-ceiling { transform: rotateX(-90deg) translateZ(-500px); }
-    .wall-floor   { transform: rotateX(90deg) translateZ(-500px); }
+    /* 6 граней увеличенной квадратной комнаты (половина ширины = 700px) */
+    .wall-front   { transform: rotateY(0deg) translateZ(-700px); }
+    .wall-right   { transform: rotateY(-90deg) translateZ(-700px); }
+    .wall-back    { transform: rotateY(180deg) translateZ(-700px); }
+    .wall-left    { transform: rotateY(90deg) translateZ(-700px); }
+    .wall-ceiling { transform: rotateX(-90deg) translateZ(-700px); }
+    .wall-floor   { transform: rotateX(90deg) translateZ(-700px); }
 
     /* ================= ПОЛНОЭКРАННЫЙ ПРОСМОТР ================= */
     .lightbox {
@@ -166,17 +167,17 @@
   <div class="viewport" id="viewport">
     <div class="camera" id="camera">
       <div class="room">
-        <div class="face wall-front"   data-wall="front"   data-label="front"></div>
-        <div class="face wall-right"   data-wall="right"   data-label="right"></div>
-        <div class="face wall-back"    data-wall="back"    data-label="back"></div>
-        <div class="face wall-left"    data-wall="left"    data-label="left"></div>
-        <div class="face wall-ceiling" data-wall="ceiling" data-label="ceiling"></div>
-        <div class="face wall-floor"   data-wall="floor"   data-label="floor"></div>
+        <div class="face wall-front"   data-wall="front"   data-label="Передняя стена"></div>
+        <div class="face wall-right"   data-wall="right"   data-label="Правая стена"></div>
+        <div class="face wall-back"    data-wall="back"    data-label="Задняя стена"></div>
+        <div class="face wall-left"    data-wall="left"    data-label="Левая стена"></div>
+        <div class="face wall-ceiling" data-wall="ceiling" data-label="Потолок"></div>
+        <div class="face wall-floor"   data-wall="floor"   data-label="Пол"></div>
       </div>
     </div>
   </div>
 
-  <div class="hint-badge">Drag with your mouse or swipe • Click any side to view in full screen</div>
+  <div class="hint-badge">Тяните мышью или свайпайте • Клик по любой грани — на весь экран</div>
 
   <div class="lightbox" id="lightbox">
     <button class="lightbox-close" id="lightboxClose" title="Закрыть (Esc)">✕</button>
@@ -185,14 +186,14 @@
   </div>
 
   <script>
-    // Относительные пути к файлам картинок, лежащим рядом с index.html на GitHub
+    // Относительные пути к файлам картинок на GitHub
     const ROOM_IMAGES = {
-      front:   "./front.png",
-      right:   "./right.png",
-      back:    "./back.png",
-      left:    "./left.png",
-      ceiling: "./ceiling.png",
-      floor:   "./floor.png"
+      front:   "./front.jpg",
+      right:   "./right.jpg",
+      back:    "./back.jpg",
+      left:    "./left.jpg",
+      ceiling: "./ceiling.jpg",
+      floor:   "./floor.jpg"
     };
 
     const wallElements = {
@@ -225,7 +226,8 @@
     function updateCamera() {
       yaw += (targetYaw - yaw) * 0.14;
       pitch += (targetPitch - pitch) * 0.14;
-      camera.style.transform = `translateZ(750px) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg)`;
+      // Значение translateZ должно совпадать со значением perspective (520px)
+      camera.style.transform = `translateZ(520px) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg)`;
       requestAnimationFrame(updateCamera);
     }
 
