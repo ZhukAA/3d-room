@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Комната</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    .hint-badge {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+
+    /* ================= 3D СЦЕНА (ВИД ИЗНУТРИ КУБА) ================= */
+    .viewport {
+      width: 100%;
+      height: 100%;
+      perspective: 750px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+    }
+
+    .viewport:active {
+      cursor: grabbing;
+    }
+
+    .camera {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+    }
+
+    .room {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+    }
+
+    .face {
+      position: absolute;
+      left: -500px;
+      top: -500px;
+      width: 1000px;
+      height: 1000px;
+      backface-visibility: hidden;
+      background-color: #111827;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+
+    .wall-front   { transform: rotateY(0deg) translateZ(-500px); }
+    .wall-right   { transform: rotateY(-90deg) translateZ(-500px); }
+    .wall-back    { transform: rotateY(180deg) translateZ(-500px); }
+    .wall-left    { transform: rotateY(90deg) translateZ(-500px); }
+    .wall-ceiling { transform: rotateX(-90deg) translateZ(-500px); }
+    .wall-floor   { transform: rotateX(90deg) translateZ(-500px); }
+
+    /* ================= ПОЛНОЭКРАННЫЙ ПРОСМОТР ================= */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.94);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .lightbox.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .lightbox img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.85);
+      transform: scale(0.95);
+      transition: transform 0.22s ease;
+    }
+
+    .lightbox.open img {
+      transform: scale(1);
+    }
+
+    .lightbox-close {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      background: rgba(30, 41, 59, 0.85);
+      color: #fff;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lightbox-close:hover {
+      background: #ef4444;
+      border-color: #ef4444;
+    }
+
+    .lightbox-caption {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="viewport" id="viewport">
+    <div class="camera" id="camera">
+      <div class="room">
+        <div class="face wall-front"   data-wall="front"   data-label="front"></div>
+        <div class="face wall-right"   data-wall="right"   data-label="right"></div>
+        <div class="face wall-back"    data-wall="back"    data-label="back"></div>
+        <div class="face wall-left"    data-wall="left"    data-label="left"></div>
+        <div class="face wall-ceiling" data-wall="ceiling" data-label="ceiling"></div>
+        <div class="face wall-floor"   data-wall="floor"   data-label="floor"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint-badge">Drag with your mouse or swipe • Click any side to view in full screen</div>
+
+  <div class="lightbox" id="lightbox">
+    <button class="lightbox-close" id="lightboxClose" title="Закрыть (Esc)">✕</button>
+    <img id="lightboxImg" src="" alt="Просмотр грани" />
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
+  <script>
+    // Относительные пути к файлам картинок, лежащим рядом с index.html на GitHub
+    const ROOM_IMAGES = {
+      front:   "./front.png",
+      right:   "./right.png",
+      back:    "./back.png",
+      left:    "./left.png",
+      ceiling: "./ceiling.png",
+      floor:   "./floor.png"
+    };
+
+    const wallElements = {
+      front:   document.querySelector(".wall-front"),
+      right:   document.querySelector(".wall-right"),
+      back:    document.querySelector(".wall-back"),
+      left:    document.querySelector(".wall-left"),
+      ceiling: document.querySelector(".wall-ceiling"),
+      floor:   document.querySelector(".wall-floor")
+    };
+
+    Object.keys(wallElements).forEach((key) => {
+      const url = ROOM_IMAGES[key] || "";
+      wallElements[key].style.backgroundImage = url ? `url("${url}")` : "none";
+    });
+
+    const viewport = document.getElementById("viewport");
+    const camera = document.getElementById("camera");
+
+    let yaw = 0;
+    let pitch = 0;
+    let targetYaw = 0;
+    let targetPitch = 0;
+
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let totalMoveDist = 0;
+
+    function updateCamera() {
+      yaw += (targetYaw - yaw) * 0.14;
+      pitch += (targetPitch - pitch) * 0.14;
+      camera.style.transform = `translateZ(750px) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg)`;
+      requestAnimationFrame(updateCamera);
+    }
+
+    function onPointerDown(clientX, clientY) {
+      isDragging = true;
+      lastX = clientX;
+      lastY = clientY;
+      totalMoveDist = 0;
+    }
+
+    function onPointerMove(clientX, clientY) {
+      if (!isDragging) return;
+      const dx = clientX - lastX;
+      const dy = clientY - lastY;
+      totalMoveDist += Math.hypot(dx, dy);
+
+      const sensitivity = 0.24;
+      targetYaw -= dx * sensitivity;
+      targetPitch += dy * sensitivity;
+      targetPitch = Math.max(-85, Math.min(85, targetPitch));
+
+      lastX = clientX;
+      lastY = clientY;
+    }
+
+    function onPointerUp(targetEl) {
+      if (!isDragging) return;
+      isDragging = false;
+
+      if (totalMoveDist < 8 && targetEl) {
+        const wallKey = targetEl.getAttribute("data-wall");
+        const wallLabel = targetEl.getAttribute("data-label");
+        if (wallKey && ROOM_IMAGES[wallKey]) {
+          openLightbox(ROOM_IMAGES[wallKey], wallLabel);
+        }
+      }
+    }
+
+    viewport.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      onPointerDown(e.clientX, e.clientY);
+    });
+    window.addEventListener("mousemove", (e) => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener("mouseup", (e) => onPointerUp(e.target));
+
+    viewport.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 1) {
+        onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener("touchend", (e) => {
+      const touch = e.changedTouches[0];
+      const el = touch ? document.elementFromPoint(touch.clientX, touch.clientY) : null;
+      onPointerUp(el);
+    });
+
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+    const lightboxCaption = document.getElementById("lightboxCaption");
+
+    function openLightbox(imgUrl, label) {
+      lightboxImg.src = imgUrl;
+      lightboxCaption.textContent = label || "";
+      lightbox.classList.add("open");
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove("open");
+    }
+
+    document.getElementById("lightboxClose").addEventListener("click", closeLightbox);
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeLightbox();
+    });
+
+    requestAnimationFrame(updateCamera);
+  </script>
+</body>
+</html>
